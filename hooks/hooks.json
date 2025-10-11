@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check-ebay-connection.sh",
+            "description": "Verify eBay MCP connection on session start"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "ebay_create_inventory_item|ebay_create_offer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/log-listing-activity.sh",
+            "description": "Log listing creation activity"
+          }
+        ]
+      },
+      {
+        "matcher": "ebay_publish_offer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/notify-listing-published.sh",
+            "description": "Notify when listing goes live"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": ".*\\b(list|sell|ebay)\\b.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/suggest-workflow.sh",
+            "description": "Suggest eBay workflow steps"
+          }
+        ]
+      }
+    ]
+  }
+}

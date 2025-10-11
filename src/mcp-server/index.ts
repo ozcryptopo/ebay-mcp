@@ -1,0 +1,570 @@
+#!/usr/bin/env bun
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  type CallToolRequest,
+  type Tool,
+} from '@modelcontextprotocol/sdk/types.js';
+
+import { EbayClient } from '../lib/ebay-client';
+import { ImageAnalyzer } from '../lib/image-analyzer';
+import type { EbayConfig, DraftListing } from '../types/ebay';
+
+// Load environment config
+const ENV = (process.env.EBAY_ENV || 'sandbox') as 'sandbox' | 'production';
+const config: EbayConfig = {
+  clientId: process.env.EBAY_API_CLIENT || '',
+  clientSecret: process.env.EBAY_API_SECRET || '',
+  refreshToken: process.env.EBAY_REFRESH_TOKEN || process.env.EBAY_OAUTH_APPLICATION_TOKEN || '',
+  environment: ENV,
+};
+
+// Initialize eBay client
+const ebayClient = new EbayClient(config);
+
+// Create MCP server
+const server = new Server(
+  {
+    name: 'ebay-mcp',
+    version: '1.0.0',
+  },
+  {
+    capabilities: {
+      tools: {},
+    },
+  }
+);
+
+// Define available tools
+const TOOLS: Tool[] = [
+  {
+    name: 'ebay_create_inventory_item',
+    description: 'Create or update an inventory item in eBay. This is the first step before creating an offer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sku: { type: 'string', description: 'Unique SKU for this item' },
+        title: { type: 'string', description: 'Item title' },
+        description: { type: 'string', description: 'Item description' },
+        brand: { type: 'string', description: 'Brand name' },
+        condition: { type: 'string', description: 'Condition (e.g., NEW, LIKE_NEW, USED_EXCELLENT)' },
+        conditionDescription: { type: 'string', description: 'Detailed condition notes' },
+        quantity: { type: 'number', description: 'Available quantity' },
+        imageUrls: { type: 'array', items: { type: 'string' }, description: 'Array of image URLs' },
+        aspects: { type: 'object', description: 'Item specifics as key-value pairs' },
+      },
+      required: ['sku', 'title', 'description', 'condition', 'quantity'],
+    },
+  },
+  {
+    name: 'ebay_create_offer',
+    description: 'Create an offer for an inventory item. This creates a draft listing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sku: { type: 'string', description: 'SKU of the inventory item' },
+        categoryId: { type: 'string', description: 'eBay category ID' },
+        price: { type: 'number', description: 'Listing price in USD' },
+        quantity: { type: 'number', description: 'Quantity available' },
+        listingDescription: { type: 'string', description: 'HTML description for listing' },
+      },
+      required: ['sku', 'categoryId', 'price', 'quantity', 'listingDescription'],
+    },
+  },
+  {
+    name: 'ebay_publish_offer',
+    description: 'Publish an offer to make it a live eBay listing',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        offerId: { type: 'string', description: 'The offer ID to publish' },
+      },
+      required: ['offerId'],
+    },
+  },
+  {
+    name: 'ebay_search_by_keyword',
+    description: 'Search for similar items on eBay by keyword to research pricing',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search query' },
+        categoryId: { type: 'string', description: 'Optional category ID to filter' },
+        limit: { type: 'number', description: 'Max results (default 50)' },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'ebay_search_by_image',
+    description: 'Search for similar items using image recognition',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        imagePath: { type: 'string', description: 'Path to image file' },
+        categoryId: { type: 'string', description: 'Optional category ID' },
+        limit: { type: 'number', description: 'Max results (default 10)' },
+      },
+      required: ['imagePath'],
+    },
+  },
+  {
+    name: 'ebay_get_orders',
+    description: 'Get recent orders from eBay',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filter: { type: 'string', description: 'Optional filter (e.g., orderfulfillmentstatus:{NOT_STARTED|IN_PROGRESS})' },
+        limit: { type: 'number', description: 'Max results (default 50)' },
+      },
+    },
+  },
+  {
+    name: 'ebay_get_order',
+    description: 'Get details for a specific order',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        orderId: { type: 'string', description: 'eBay order ID' },
+      },
+      required: ['orderId'],
+    },
+  },
+  {
+    name: 'ebay_create_shipping_fulfillment',
+    description: 'Mark an order as shipped with tracking info',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        orderId: { type: 'string', description: 'eBay order ID' },
+        lineItemId: { type: 'string', description: 'Line item ID from order' },
+        trackingNumber: { type: 'string', description: 'USPS tracking number' },
+        carrierCode: { type: 'string', description: 'Shipping carrier (default: USPS)' },
+      },
+      required: ['orderId', 'lineItemId', 'trackingNumber'],
+    },
+  },
+  {
+    name: 'ebay_get_policies',
+    description: 'Get seller policies (payment, return, fulfillment) - needed for creating offers',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        policyType: {
+          type: 'string',
+          description: 'Type of policy: fulfillment, payment, or return',
+          enum: ['fulfillment', 'payment', 'return']
+        },
+      },
+      required: ['policyType'],
+    },
+  },
+  {
+    name: 'ebay_leave_feedback',
+    description: 'Leave feedback for a buyer after transaction completion',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        itemId: { type: 'string', description: 'eBay item ID' },
+        transactionId: { type: 'string', description: 'Transaction ID' },
+        comment: { type: 'string', description: 'Feedback comment' },
+        rating: { type: 'string', description: 'Rating: Positive, Neutral, or Negative', enum: ['Positive', 'Neutral', 'Negative'] },
+      },
+      required: ['itemId', 'transactionId', 'comment', 'rating'],
+    },
+  },
+  {
+    name: 'ebay_get_buyer_info',
+    description: 'Get buyer account information for fraud analysis (username, feedback score, account age)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        username: { type: 'string', description: 'eBay username to analyze' },
+      },
+      required: ['username'],
+    },
+  },
+  {
+    name: 'ebay_calculate_fraud_risk',
+    description: 'Calculate fraud risk score for a buyer based on account history and patterns',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        username: { type: 'string', description: 'eBay username' },
+        orderId: { type: 'string', description: 'Optional order ID for additional context' },
+      },
+      required: ['username'],
+    },
+  },
+];
+
+// Register tool list handler
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: TOOLS,
+}));
+
+// Register tool execution handler
+server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest) => {
+  const { name, arguments: args } = request.params;
+
+  try {
+    switch (name) {
+      case 'ebay_create_inventory_item': {
+        const { sku, title, description, brand, condition, conditionDescription, quantity, imageUrls, aspects } = args as any;
+
+        await ebayClient.createInventoryItem(sku, {
+          sku,
+          product: {
+            title,
+            description,
+            brand,
+            aspects: aspects || {},
+            imageUrls: imageUrls || [],
+          },
+          condition,
+          conditionDescription,
+          availability: {
+            shipToLocationAvailability: {
+              quantity: quantity || 1,
+            },
+          },
+        });
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Inventory item created: ${sku}`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_create_offer': {
+        const { sku, categoryId, price, quantity, listingDescription } = args as any;
+
+        // Get policies first
+        const fulfillmentPolicies = await ebayClient.getFulfillmentPolicies();
+        const paymentPolicies = await ebayClient.getPaymentPolicies();
+        const returnPolicies = await ebayClient.getReturnPolicies();
+
+        // Use first available policy of each type
+        const fulfillmentPolicyId = fulfillmentPolicies.fulfillmentPolicies?.[0]?.fulfillmentPolicyId;
+        const paymentPolicyId = paymentPolicies.paymentPolicies?.[0]?.paymentPolicyId;
+        const returnPolicyId = returnPolicies.returnPolicies?.[0]?.returnPolicyId;
+
+        if (!fulfillmentPolicyId || !paymentPolicyId || !returnPolicyId) {
+          throw new Error('Missing required seller policies. Please set up policies in eBay Seller Hub first.');
+        }
+
+        const result = await ebayClient.createOffer({
+          sku,
+          marketplaceId: 'EBAY_US',
+          format: 'FIXED_PRICE',
+          availableQuantity: quantity,
+          categoryId,
+          listingDescription,
+          listingPolicies: {
+            fulfillmentPolicyId,
+            paymentPolicyId,
+            returnPolicyId,
+          },
+          pricingSummary: {
+            price: {
+              value: price.toString(),
+              currency: 'USD',
+            },
+          },
+        });
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Offer created: ${result.offerId}\n\nThis is a DRAFT listing. Use ebay_publish_offer to make it live.`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_publish_offer': {
+        const { offerId } = args as any;
+        const result = await ebayClient.publishOffer(offerId);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `🎉 Listing published!\n\nListing ID: ${result.listingId}\nOffer ID: ${offerId}`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_search_by_keyword': {
+        const { query, categoryId, limit } = args as any;
+        const results = await ebayClient.searchByKeyword(query, categoryId, undefined, limit);
+
+        const priceRange = {
+          low: Math.min(...results.itemSummaries.map(i => parseFloat(i.price.value))),
+          high: Math.max(...results.itemSummaries.map(i => parseFloat(i.price.value))),
+          average: results.itemSummaries.reduce((sum, i) => sum + parseFloat(i.price.value), 0) / results.itemSummaries.length,
+        };
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                total: results.total,
+                priceRange,
+                items: results.itemSummaries.slice(0, 10).map(item => ({
+                  title: item.title,
+                  price: item.price.value,
+                  condition: item.condition,
+                  url: item.itemWebUrl,
+                })),
+              }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_search_by_image': {
+        const { imagePath, categoryId, limit } = args as any;
+        const imageBase64 = await ImageAnalyzer.imageToBase64(imagePath);
+        const results = await ebayClient.searchByImage(imageBase64, categoryId, limit);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                total: results.total,
+                items: results.itemSummaries.map(item => ({
+                  title: item.title,
+                  price: item.price.value,
+                  condition: item.condition,
+                  url: item.itemWebUrl,
+                })),
+              }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_get_orders': {
+        const { filter, limit } = args as any;
+        const orders = await ebayClient.getOrders(filter, limit);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(orders, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_get_order': {
+        const { orderId } = args as any;
+        const order = await ebayClient.getOrder(orderId);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(order, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_create_shipping_fulfillment': {
+        const { orderId, lineItemId, trackingNumber, carrierCode } = args as any;
+
+        const result = await ebayClient.createShippingFulfillment(orderId, {
+          orderId,
+          lineItems: [{ lineItemId, quantity: 1 }],
+          shippingCarrierCode: carrierCode || 'USPS',
+          trackingNumber,
+        });
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Shipping fulfillment created\n\nTracking: ${trackingNumber}\nCarrier: ${carrierCode || 'USPS'}`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_get_policies': {
+        const { policyType } = args as any;
+
+        let policies;
+        switch (policyType) {
+          case 'fulfillment':
+            policies = await ebayClient.getFulfillmentPolicies();
+            break;
+          case 'payment':
+            policies = await ebayClient.getPaymentPolicies();
+            break;
+          case 'return':
+            policies = await ebayClient.getReturnPolicies();
+            break;
+          default:
+            throw new Error(`Unknown policy type: ${policyType}`);
+        }
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(policies, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_leave_feedback': {
+        const { itemId, transactionId, comment, rating } = args as any;
+
+        await ebayClient.leaveFeedback(itemId, transactionId, comment, rating);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Feedback left: ${rating}\n\n"${comment}"`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_get_buyer_info': {
+        const { username } = args as any;
+
+        // Note: eBay doesn't have a direct public API to get buyer info
+        // This would typically require using eBay's member search or
+        // extracting info from orders where they've purchased
+
+        // For now, return a structured format that Claude can populate
+        // from order data or other available sources
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                username,
+                note: 'Buyer information must be extracted from order data or transaction history',
+                suggestion: 'Use ebay_get_order with an order ID to see buyer details',
+                fields_to_analyze: [
+                  'feedback_score',
+                  'feedback_percentage',
+                  'account_age_days',
+                  'shipping_address_country',
+                  'recent_negative_feedback',
+                  'unpaid_item_strikes'
+                ]
+              }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_calculate_fraud_risk': {
+        const { username, orderId } = args as any;
+
+        // Get order details if orderId provided
+        let buyerData: any = null;
+        if (orderId) {
+          try {
+            const order = await ebayClient.getOrder(orderId);
+            buyerData = order.buyer;
+          } catch (error) {
+            // Order not found, continue with username only
+          }
+        }
+
+        // Calculate risk score based on available data
+        // This is a scoring algorithm Claude can use
+        const riskFactors = {
+          account_age_weight: 30,
+          feedback_score_weight: 25,
+          feedback_percentage_weight: 20,
+          recent_negative_weight: 15,
+          geographic_weight: 10,
+        };
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                username,
+                orderId,
+                buyerData,
+                riskFactors,
+                instructions: [
+                  '1. Extract buyer info from order or transaction',
+                  '2. Calculate risk score using weighted factors',
+                  '3. Account age < 30 days: add 20-30 points',
+                  '4. Feedback < 5: add 15-25 points',
+                  '5. Feedback % < 95%: add 10-20 points',
+                  '6. Recent negatives: add 10-15 points',
+                  '7. International high-risk: add 5-10 points',
+                  '8. Total score 0-100, higher = more risk',
+                ],
+                risk_levels: {
+                  '0-25': 'Low Risk - Proceed',
+                  '26-50': 'Medium Risk - Caution',
+                  '51-75': 'High Risk - Require Payment',
+                  '76-100': 'Critical Risk - Cancel/Block',
+                },
+              }, null, 2),
+            },
+          ],
+        };
+      }
+
+      default:
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Unknown tool: ${name}`,
+            },
+          ],
+          isError: true,
+        };
+    }
+  } catch (error: any) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Error: ${error.message}`,
+        },
+      ],
+      isError: true,
+    };
+  }
+});
+
+// Start server
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error('eBay MCP server running on stdio');
+}
+
+main().catch((error) => {
+  console.error('Server error:', error);
+  process.exit(1);
+});

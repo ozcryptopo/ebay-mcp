@@ -1,0 +1,30 @@
+# Environment
+.env
+.env.local
+.env.production.local
+.ebay-tokens.json
+
+# Dependencies
+node_modules/
+bun.lockb
+
+# Build
+dist/
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temp
+temp/
+tmp/

@@ -1,0 +1,33 @@
+{
+  "name": "ebay-listing-automation",
+  "version": "1.0.0",
+  "description": "Automate eBay listing creation with AI-powered image analysis, pricing research, and fulfillment management",
+  "author": {
+    "name": "James Washington",
+    "email": "jbwashington@users.noreply.github.com",
+    "url": "https://github.com/jbwashington"
+  },
+  "homepage": "https://github.com/jbwashington/ebay-mcp",
+  "repository": "https://github.com/jbwashington/ebay-mcp",
+  "license": "MIT",
+  "keywords": [
+    "ebay",
+    "ecommerce",
+    "listing",
+    "automation",
+    "selling",
+    "inventory",
+    "fulfillment",
+    "marketplace"
+  ],
+  "mcpServers": {
+    "ebay": {
+      "command": "bun",
+      "args": ["run", "${CLAUDE_PLUGIN_ROOT}/src/mcp-server/index.ts"],
+      "env": {
+        "EBAY_ENV": "${EBAY_ENV:-sandbox}"
+      }
+    }
+  },
+  "hooks": "./hooks/hooks.json"
+}
