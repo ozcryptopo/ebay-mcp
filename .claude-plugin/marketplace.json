@@ -1,0 +1,31 @@
+{
+  "name": "ebay-tools",
+  "description": "Professional tools for eBay sellers - listing automation, pricing research, and fulfillment management",
+  "owner": {
+    "name": "James Washington",
+    "email": "jbwashington@users.noreply.github.com",
+    "url": "https://github.com/jbwashington"
+  },
+  "homepage": "https://github.com/jbwashington/ebay-mcp",
+  "repository": "https://github.com/jbwashington/ebay-mcp",
+  "plugins": [
+    {
+      "name": "ebay-listing-automation",
+      "source": "./",
+      "description": "Complete eBay selling workflow with AI-powered listing creation, pricing research, fraud detection, and order fulfillment",
+      "version": "1.0.0",
+      "author": "James Washington",
+      "tags": ["ebay", "ecommerce", "automation", "selling", "ai"],
+      "features": [
+        "AI-powered product identification from photos",
+        "Automated competitive pricing research",
+        "Complete listing creation workflow",
+        "Order fulfillment and shipping management",
+        "Buyer fraud risk detection",
+        "5 specialized AI agents",
+        "12 eBay API tools",
+        "10 slash commands"
+      ]
+    }
+  ]
+}

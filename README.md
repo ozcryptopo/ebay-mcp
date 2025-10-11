@@ -37,46 +37,116 @@ Direct access to eBay APIs through 10 MCP tools:
 
 ## Installation
 
-### Method 1: Claude Code Plugin (Recommended)
+### Prerequisites
+
+- Claude Code installed on your machine
+- Bun runtime (for MCP server)
+- eBay Developer account with API credentials
+
+### Method 1: Install from Marketplace (Recommended)
+
+Once published to a Claude Code marketplace:
 
 ```bash
-# Clone or download this repository
-cd ~/.claude/plugins/
-git clone https://github.com/jbwashington/ebay-mcp.git ebay-listing-automation
+# Start Claude Code
+claude
+
+# Add the eBay tools marketplace
+/plugin marketplace add https://github.com/jbwashington/ebay-mcp
+
+# Install the plugin
+/plugin install ebay-listing-automation@ebay-tools
+
+# Select "Install now" when prompted
+# Restart Claude Code to activate the plugin
+```
+
+### Method 2: Install from Local Directory (Development)
+
+For testing or development:
+
+```bash
+# Clone this repository to your local machine
+git clone https://github.com/jbwashington/ebay-mcp.git
+cd ebay-mcp
 
 # Install dependencies
-cd ebay-listing-automation
 bun install
 
-# Configure environment
-cp .env.example .env.local
-# Edit .env.local with your eBay sandbox credentials
+# Add as a local marketplace in Claude Code
+claude
 
-# Authenticate with eBay
-bun run auth
+# In Claude Code, add local marketplace
+/plugin marketplace add /full/path/to/ebay-mcp
 
-# Restart Claude Code to load the plugin
+# Install the plugin
+/plugin install ebay-listing-automation@ebay-tools
 ```
+
+### Method 3: Manual Installation (Advanced)
+
+For direct installation without marketplace:
+
+```bash
+# Copy plugin to Claude Code plugins directory
+mkdir -p ~/.claude/plugins
+cp -r ebay-mcp ~/.claude/plugins/ebay-listing-automation
+
+# Install dependencies
+cd ~/.claude/plugins/ebay-listing-automation
+bun install
+
+# Restart Claude Code
+```
+
+### Post-Installation Setup
+
+After installing via any method:
+
+1. **Configure environment variables:**
+   ```bash
+   cd ~/.claude/plugins/ebay-listing-automation
+   cp .env.example .env.local
+   # Edit .env.local with your eBay credentials
+   ```
+
+2. **Authenticate with eBay:**
+   ```bash
+   /ebay-auth
+   # Browser opens, authorize the application
+   ```
+
+3. **Verify installation:**
+   ```bash
+   /ebay-status
+   /help  # Check that eBay commands appear
+   /agents  # Verify eBay agents are loaded
+   ```
 
 The plugin will automatically:
-- Add the eBay MCP server
-- Register all slash commands
-- Load specialized agents
-- Enable automation hooks
+- Add the eBay MCP server with 12 API tools
+- Register 10 slash commands
+- Load 5 specialized AI agents
+- Enable 4 automation hooks
 
-### Method 2: Local Development
+### Verify Your Installation
+
+Check that these components are active:
 
 ```bash
-# In your project directory
-bun install
-cp .env.example .env.local
-# Add your eBay credentials to .env.local
-bun run auth
-```
+# Commands should show:
+/ebay-auth, /ebay-analyze, /ebay-draft, /ebay-publish, /ebay-orders,
+/ebay-ship, /ebay-feedback, /ebay-policies, /ebay-status, /ebay-fraud-analysis
 
-Then add to Claude Code manually:
-```bash
-claude mcp add --transport stdio ebay -- bun run src/mcp-server/index.ts
+# Agents should show:
+- Listing Creator
+- Price Researcher
+- Image Analyzer
+- Fulfillment Manager
+- Fraud Analyst
+
+# Test MCP connection:
+/ebay-status
 ```
 
 ## Quick Start
