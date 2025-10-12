@@ -7,7 +7,7 @@
 import { TokenManager } from '../lib/token-manager';
 import type { EbayConfig } from '../types/ebay';
 
-const REDIRECT_URI = 'https://jamess-macbook-air.tail5b1923.ts.net/callback';
+const REDIRECT_URI = 'https://jamess-mac-mini.tail5b1923.ts.net/callback';
 const PORT = 5732;
 
 // Load environment config

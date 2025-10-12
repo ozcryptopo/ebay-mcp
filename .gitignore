@@ -28,3 +28,9 @@ Thumbs.db
 # Temp
 temp/
 tmp/
+
+# Debug/test scripts
+debug-*.ts
+test-*.ts
+manual-*.ts
+exchange-*.ts
