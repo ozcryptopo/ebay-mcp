@@ -57,10 +57,17 @@ launchctl list | grep ebay-photo-organizer
 ```
 - iCloud syncs photos to Mac
 - Watcher detects new photos
+- Auto-converts HEIC/TIFF → JPG (if needed)
 - AI analyzes and organizes
 - You get notification:
   "✅ Organized: Nike Air Jordan 1 Chicago"
 ```
+
+**Automatic Format Conversion:**
+- HEIC files (iPhone default) → JPG
+- TIFF files → JPG
+- No manual conversion needed!
+- Happens automatically in background
 
 ### On Mac (Creating Listings)
 

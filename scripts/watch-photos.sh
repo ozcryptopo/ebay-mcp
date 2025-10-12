@@ -35,8 +35,8 @@ last_trigger=0
 
 # Watch for changes
 fswatch -0 --event Created --event Updated "$INBOX_DIR" | while read -d "" event; do
-    # Only process image files
-    if [[ "$event" =~ \.(jpg|jpeg|png|heic|JPG|JPEG|PNG|HEIC)$ ]]; then
+    # Only process image files (including TIFF)
+    if [[ "$event" =~ \.(jpg|jpeg|png|heic|tiff|tif|JPG|JPEG|PNG|HEIC|TIFF|TIF)$ ]]; then
         current_time=$(date +%s)
         time_since_last=$((current_time - last_trigger))
 

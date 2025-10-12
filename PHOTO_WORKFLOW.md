@@ -56,11 +56,28 @@ iCloud eBay/
 
 ### How It Works
 
-1. **Folder Watcher** monitors `inbox/` for new photos
-2. **AI Analyzer** identifies products from images using Claude
-3. **Auto-Organizer** creates folders with product names
-4. **Metadata Creator** generates JSON with product info
-5. **Ready for Listing** organized folders ready for `/ebay-draft`
+1. **Folder Watcher** monitors `inbox/` for new photos (JPG, PNG, HEIC, TIFF)
+2. **Format Converter** automatically converts HEIC/TIFF to JPG for eBay compatibility
+3. **AI Analyzer** identifies products from images using Claude
+4. **Auto-Organizer** creates folders with product names
+5. **Metadata Creator** generates JSON with product info
+6. **Ready for Listing** organized folders ready for `/ebay-draft`
+
+#### Automatic Format Conversion
+
+The system automatically handles iPhone's HEIC format and TIFF files:
+
+- **HEIC → JPG** - Converts Apple's HEIC format to standard JPG
+- **TIFF → JPG** - Converts TIFF images to JPG
+- **Quality**: 85% (optimal for eBay uploads)
+- **Tool**: Uses macOS built-in `sips` (no extra software needed)
+- **Cleanup**: Removes original files after successful conversion
+
+Supported input formats:
+- ✅ JPG/JPEG (no conversion needed)
+- ✅ PNG (no conversion needed)
+- ✅ HEIC (converted to JPG automatically)
+- ✅ TIFF/TIF (converted to JPG automatically)
 
 ### Installation
 
@@ -275,6 +292,33 @@ launchctl error ebay-photo-organizer
 ```bash
 tail -f ~/Library/Logs/ebay-photo-organizer.log
 ```
+
+### Image Format Conversion Issues
+
+**Conversion failed:**
+```bash
+# Check sips is available (should be on all macOS)
+which sips
+
+# Test manual conversion
+sips -s format jpeg -s formatOptions 85 input.heic --out output.jpg
+
+# Check conversion logs
+tail -f ~/Library/Logs/ebay-photo-organizer.log | grep -i convert
+```
+
+**HEIC files not converting:**
+- Ensure you're on macOS (sips is macOS-only)
+- Check file isn't corrupted: Try opening in Preview
+- Try manual conversion with Image > Export in Preview app
+
+**Converted images look wrong:**
+- Adjust quality in `scripts/organize-photos.sh`:
+  ```bash
+  CONVERT_QUALITY=90  # Increase for higher quality (default: 85)
+  ```
+- Higher quality = larger file sizes
+- eBay recommends: 85-90% for optimal balance
 
 ### Wrong Product Detection
 

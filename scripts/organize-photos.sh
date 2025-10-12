@@ -11,6 +11,7 @@ ORGANIZED_DIR="$ICLOUD_EBAY/organized"
 LOG_FILE="$HOME/Library/Logs/ebay-photo-organizer.log"
 MIN_PHOTOS=4
 TIME_GAP_MINUTES=5
+CONVERT_QUALITY=85  # JPEG quality for conversion (1-100)
 
 # Colors for output
 RED='\033[0;31m'
@@ -51,6 +52,70 @@ setup_directories() {
     mkdir -p "$(dirname "$LOG_FILE")"
 
     success "Directories ready"
+}
+
+# Convert HEIC/TIFF to JPG for eBay compatibility
+convert_image_format() {
+    local input_file="$1"
+    local output_file="$2"
+
+    # Check if sips is available (macOS built-in image tool)
+    if ! command -v sips &> /dev/null; then
+        warn "sips command not found, skipping conversion for: $(basename "$input_file")"
+        return 1
+    fi
+
+    info "Converting $(basename "$input_file") to JPG..."
+
+    # Use sips to convert to JPEG with quality setting
+    if sips -s format jpeg -s formatOptions "$CONVERT_QUALITY" "$input_file" --out "$output_file" > /dev/null 2>&1; then
+        success "Converted: $(basename "$output_file")"
+        return 0
+    else
+        warn "Failed to convert: $(basename "$input_file")"
+        return 1
+    fi
+}
+
+# Process and convert photos in inbox
+process_inbox_photos() {
+    local converted_count=0
+
+    # Find all HEIC and TIFF files
+    local heic_files=("$INBOX_DIR"/*.{heic,HEIC} 2>/dev/null)
+    local tiff_files=("$INBOX_DIR"/*.{tiff,TIFF,tif,TIF} 2>/dev/null)
+
+    # Process HEIC files
+    for file in "${heic_files[@]}"; do
+        if [ -f "$file" ]; then
+            local basename=$(basename "$file" | sed 's/\.[^.]*$//')
+            local output_file="$INBOX_DIR/${basename}.jpg"
+
+            if convert_image_format "$file" "$output_file"; then
+                # Remove original HEIC file after successful conversion
+                rm "$file"
+                ((converted_count++))
+            fi
+        fi
+    done
+
+    # Process TIFF files
+    for file in "${tiff_files[@]}"; do
+        if [ -f "$file" ]; then
+            local basename=$(basename "$file" | sed 's/\.[^.]*$//')
+            local output_file="$INBOX_DIR/${basename}.jpg"
+
+            if convert_image_format "$file" "$output_file"; then
+                # Remove original TIFF file after successful conversion
+                rm "$file"
+                ((converted_count++))
+            fi
+        fi
+    done
+
+    if [ $converted_count -gt 0 ]; then
+        success "Converted $converted_count image(s) to JPG format"
+    fi
 }
 
 # Group photos by time gap
@@ -182,8 +247,11 @@ send_notification() {
 organize_photos() {
     log "Starting photo organization..."
 
+    # First, convert any HEIC/TIFF files to JPG
+    process_inbox_photos
+
     # Check if inbox has photos
-    local photo_files=("$INBOX_DIR"/*.{jpg,jpeg,png,heic,JPG,JPEG,PNG,HEIC} 2>/dev/null)
+    local photo_files=("$INBOX_DIR"/*.{jpg,jpeg,png,JPG,JPEG,PNG} 2>/dev/null)
 
     # Filter out glob pattern if no files found
     local actual_photos=()
