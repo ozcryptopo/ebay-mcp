@@ -82,11 +82,13 @@ process_inbox_photos() {
     local converted_count=0
 
     # Find all HEIC and TIFF files
-    local heic_files=("$INBOX_DIR"/*.{heic,HEIC} 2>/dev/null)
-    local tiff_files=("$INBOX_DIR"/*.{tiff,TIFF,tif,TIF} 2>/dev/null)
+    shopt -s nullglob
+    local heic_files=("$INBOX_DIR"/*.heic "$INBOX_DIR"/*.HEIC)
+    local tiff_files=("$INBOX_DIR"/*.tiff "$INBOX_DIR"/*.TIFF "$INBOX_DIR"/*.tif "$INBOX_DIR"/*.TIF)
+    shopt -u nullglob
 
     # Process HEIC files
-    for file in "${heic_files[@]}"; do
+    for file in "${heic_files[@]+"${heic_files[@]}"}"; do
         if [ -f "$file" ]; then
             local basename=$(basename "$file" | sed 's/\.[^.]*$//')
             local output_file="$INBOX_DIR/${basename}.jpg"
@@ -100,7 +102,7 @@ process_inbox_photos() {
     done
 
     # Process TIFF files
-    for file in "${tiff_files[@]}"; do
+    for file in "${tiff_files[@]+"${tiff_files[@]}"}"; do
         if [ -f "$file" ]; then
             local basename=$(basename "$file" | sed 's/\.[^.]*$//')
             local output_file="$INBOX_DIR/${basename}.jpg"
@@ -251,7 +253,9 @@ organize_photos() {
     process_inbox_photos
 
     # Check if inbox has photos
-    local photo_files=("$INBOX_DIR"/*.{jpg,jpeg,png,JPG,JPEG,PNG} 2>/dev/null)
+    shopt -s nullglob
+    local photo_files=("$INBOX_DIR"/*.jpg "$INBOX_DIR"/*.jpeg "$INBOX_DIR"/*.png "$INBOX_DIR"/*.JPG "$INBOX_DIR"/*.JPEG "$INBOX_DIR"/*.PNG)
+    shopt -u nullglob
 
     # Filter out glob pattern if no files found
     local actual_photos=()
@@ -289,7 +293,7 @@ organize_photos() {
 
                     # Analyze first photo
                     local analysis=$(analyze_product "${current_group[0]}" "${#current_group[@]}")
-                    local folder_name=$(echo "$analysis" | jq -r '.folder_name')
+                    local folder_name=$(echo "$analysis" | jq -r '.folder_name' 2>/dev/null || echo "item-$(date +%Y%m%d-%H%M%S)")
 
                     # Create organized folder
                     create_organized_folder "$folder_name" "${current_group[@]}"
@@ -307,7 +311,7 @@ organize_photos() {
             info "Processing group $group_num with ${#current_group[@]} photos"
 
             local analysis=$(analyze_product "${current_group[0]}" "${#current_group[@]}")
-            local folder_name=$(echo "$analysis" | jq -r '.folder_name')
+            local folder_name=$(echo "$analysis" | jq -r '.folder_name' 2>/dev/null || echo "item-$(date +%Y%m%d-%H%M%S)")
 
             create_organized_folder "$folder_name" "${current_group[@]}"
         fi
@@ -319,7 +323,7 @@ organize_photos() {
         info "Processing single group with ${#sorted_photos[@]} photos"
 
         local analysis=$(analyze_product "${sorted_photos[0]}" "${#sorted_photos[@]}")
-        local folder_name=$(echo "$analysis" | jq -r '.folder_name')
+        local folder_name=$(echo "$analysis" | jq -r '.folder_name' 2>/dev/null || echo "item-$(date +%Y%m%d-%H%M%S)")
 
         create_organized_folder "$folder_name" "${sorted_photos[@]}"
     fi
