@@ -33,6 +33,7 @@ export class EbayClient {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
+        'Content-Language': 'en-US',
         Accept: 'application/json',
         ...options.headers,
       },
@@ -87,6 +88,16 @@ export class EbayClient {
   async createOffer(offer: Offer): Promise<{ offerId: string }> {
     return this.request('/sell/inventory/v1/offer', {
       method: 'POST',
+      body: JSON.stringify(offer),
+    });
+  }
+
+  /**
+   * Update an existing offer
+   */
+  async updateOffer(offerId: string, offer: Offer): Promise<void> {
+    return this.request(`/sell/inventory/v1/offer/${offerId}`, {
+      method: 'PUT',
       body: JSON.stringify(offer),
     });
   }
@@ -221,22 +232,52 @@ export class EbayClient {
   /**
    * Get fulfillment policies
    */
-  async getFulfillmentPolicies(): Promise<any> {
-    return this.request('/sell/account/v1/fulfillment_policy');
+  async getFulfillmentPolicies(marketplaceId: string = 'EBAY_US'): Promise<any> {
+    return this.request(`/sell/account/v1/fulfillment_policy?marketplace_id=${marketplaceId}`);
   }
 
   /**
    * Get payment policies
    */
-  async getPaymentPolicies(): Promise<any> {
-    return this.request('/sell/account/v1/payment_policy');
+  async getPaymentPolicies(marketplaceId: string = 'EBAY_US'): Promise<any> {
+    return this.request(`/sell/account/v1/payment_policy?marketplace_id=${marketplaceId}`);
   }
 
   /**
    * Get return policies
    */
-  async getReturnPolicies(): Promise<any> {
-    return this.request('/sell/account/v1/return_policy');
+  async getReturnPolicies(marketplaceId: string = 'EBAY_US'): Promise<any> {
+    return this.request(`/sell/account/v1/return_policy?marketplace_id=${marketplaceId}`);
+  }
+
+  /**
+   * Create fulfillment policy
+   */
+  async createFulfillmentPolicy(policyData: any): Promise<any> {
+    return this.request('/sell/account/v1/fulfillment_policy', {
+      method: 'POST',
+      body: JSON.stringify(policyData),
+    });
+  }
+
+  /**
+   * Create payment policy
+   */
+  async createPaymentPolicy(policyData: any): Promise<any> {
+    return this.request('/sell/account/v1/payment_policy', {
+      method: 'POST',
+      body: JSON.stringify(policyData),
+    });
+  }
+
+  /**
+   * Create return policy
+   */
+  async createReturnPolicy(policyData: any): Promise<any> {
+    return this.request('/sell/account/v1/return_policy', {
+      method: 'POST',
+      body: JSON.stringify(policyData),
+    });
   }
 
   // ===================

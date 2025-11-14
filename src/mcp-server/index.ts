@@ -162,6 +162,82 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'ebay_create_fulfillment_policy',
+    description: 'Create a new fulfillment policy for shipping and handling settings',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Policy name (max 64 chars, must be unique)' },
+        marketplaceId: { type: 'string', description: 'Marketplace ID (e.g., EBAY_US)' },
+        categoryTypes: {
+          type: 'array',
+          description: 'Category types this policy applies to',
+          items: { type: 'object' }
+        },
+        handlingTime: {
+          type: 'object',
+          description: 'Handling time (e.g., {unit: "DAY", value: 1})'
+        },
+        shippingOptions: {
+          type: 'array',
+          description: 'Shipping service options',
+          items: { type: 'object' }
+        },
+      },
+      required: ['name', 'marketplaceId', 'categoryTypes'],
+    },
+  },
+  {
+    name: 'ebay_create_payment_policy',
+    description: 'Create a new payment policy for payment terms and methods',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Policy name (max 64 chars, must be unique)' },
+        marketplaceId: { type: 'string', description: 'Marketplace ID (e.g., EBAY_US)' },
+        categoryTypes: {
+          type: 'array',
+          description: 'Category types this policy applies to',
+          items: { type: 'object' }
+        },
+        immediatePay: { type: 'boolean', description: 'Require immediate payment' },
+        paymentMethods: {
+          type: 'array',
+          description: 'Payment methods (only for offline methods)',
+          items: { type: 'object' }
+        },
+      },
+      required: ['name', 'marketplaceId', 'categoryTypes'],
+    },
+  },
+  {
+    name: 'ebay_create_return_policy',
+    description: 'Create a new return policy for buyer return terms',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Policy name (max 64 chars, must be unique)' },
+        marketplaceId: { type: 'string', description: 'Marketplace ID (e.g., EBAY_US)' },
+        categoryTypes: {
+          type: 'array',
+          description: 'Category types this policy applies to',
+          items: { type: 'object' }
+        },
+        returnsAccepted: { type: 'boolean', description: 'Whether returns are accepted' },
+        returnPeriod: {
+          type: 'object',
+          description: 'Return period (e.g., {unit: "DAY", value: 30})'
+        },
+        returnShippingCostPayer: {
+          type: 'string',
+          description: 'Who pays return shipping: BUYER or SELLER',
+          enum: ['BUYER', 'SELLER']
+        },
+      },
+      required: ['name', 'marketplaceId', 'categoryTypes', 'returnsAccepted'],
+    },
+  },
+  {
     name: 'ebay_leave_feedback',
     description: 'Leave feedback for a buyer after transaction completion',
     inputSchema: {
@@ -426,6 +502,48 @@ server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest)
             {
               type: 'text',
               text: JSON.stringify(policies, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_create_fulfillment_policy': {
+        const policyData = args as any;
+        const result = await ebayClient.createFulfillmentPolicy(policyData);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Fulfillment policy created successfully!\n\nPolicy ID: ${result.fulfillmentPolicyId}\n\n${JSON.stringify(result, null, 2)}`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_create_payment_policy': {
+        const policyData = args as any;
+        const result = await ebayClient.createPaymentPolicy(policyData);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Payment policy created successfully!\n\nPolicy ID: ${result.paymentPolicyId}\n\n${JSON.stringify(result, null, 2)}`,
+            },
+          ],
+        };
+      }
+
+      case 'ebay_create_return_policy': {
+        const policyData = args as any;
+        const result = await ebayClient.createReturnPolicy(policyData);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `✅ Return policy created successfully!\n\nPolicy ID: ${result.returnPolicyId}\n\n${JSON.stringify(result, null, 2)}`,
             },
           ],
         };

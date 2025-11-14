@@ -208,9 +208,10 @@ Always include in listings:
 - **Future**: Apply for access
 
 **4. Policy Management**
-- Seller policies must be configured manually in Seller Hub
-- Cannot create policies via API
-- **Workaround**: User creates policies once, we reference by ID
+- ✅ Can create/read policies via Account API (`sell.account` scope)
+- ❌ **Sandbox limitation**: Business Policies opt-in not available in sandbox
+- **Solution**: Must use Production environment for policy creation
+- **API Support**: `createFulfillmentPolicy`, `createPaymentPolicy`, `createReturnPolicy`
 
 ## Authentication Setup
 
@@ -232,8 +233,38 @@ Always include in listings:
 ### Required eBay Setup
 1. Create app at developer.ebay.com
 2. Add redirect URI in app settings
-3. Configure seller policies in Seller Hub
+3. Enable `sell.account` OAuth scope in app settings
 4. Run `/ebay-auth` to get refresh token
+
+### Production Environment Setup
+
+**⚠️ Important**: Business policy creation requires **Production environment** due to sandbox limitations.
+
+**Steps to enable production**:
+
+1. **Enable Production Keyset**
+   - Go to https://developer.ebay.com/my/keys
+   - Find your Production app
+   - Click "apply for an exemption" (required for enabled status)
+   - Fill out exemption form and submit
+   - Wait for approval (1-2 business days)
+
+2. **Configure Production Credentials**
+   - Get App ID, Cert ID, and Dev ID from production app
+   - Add credentials to `.env.production.local`
+   - Add production redirect URI in app settings
+
+3. **Authenticate with Production**
+   ```bash
+   EBAY_ENV=production bun run auth
+   ```
+
+4. **Create Business Policies (Production Only)**
+   ```bash
+   EBAY_ENV=production bun run scripts/create-default-policies.ts
+   ```
+
+**See PRODUCTION_SETUP.md for detailed instructions.**
 
 ## Development Commands
 
