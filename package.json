@@ -10,6 +10,7 @@
     "auth": "bun run src/scripts/auth.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.932.0",
     "@modelcontextprotocol/sdk": "^1.0.4"
   },
   "devDependencies": {
