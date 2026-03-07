@@ -252,6 +252,37 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'ebay_get_best_offers',
+    description: 'Get best offers on a listing. Returns offer details including buyer, price, status, and expiration.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        itemId: { type: 'string', description: 'eBay item/listing ID' },
+        status: {
+          type: 'string',
+          description: 'Filter by status (default: All)',
+          enum: ['All', 'Active', 'Countered', 'Accepted', 'Declined', 'Expired', 'Retracted'],
+        },
+      },
+      required: ['itemId'],
+    },
+  },
+  {
+    name: 'ebay_respond_to_best_offer',
+    description: 'Accept, decline, or counter a buyer Best Offer on a listing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        itemId: { type: 'string', description: 'eBay item/listing ID' },
+        bestOfferId: { type: 'string', description: 'The Best Offer ID to respond to (from ebay_get_best_offers)' },
+        action: { type: 'string', description: 'Response action', enum: ['Accept', 'Decline', 'Counter'] },
+        counterAmount: { type: 'string', description: 'Counter offer price in USD (required if action is Counter)' },
+        sellerMessage: { type: 'string', description: 'Optional message to the buyer' },
+      },
+      required: ['itemId', 'bestOfferId', 'action'],
+    },
+  },
+  {
     name: 'ebay_get_buyer_info',
     description: 'Get buyer account information for fraud analysis (username, feedback score, account age)',
     inputSchema: {
@@ -272,6 +303,102 @@ const TOOLS: Tool[] = [
         orderId: { type: 'string', description: 'Optional order ID for additional context' },
       },
       required: ['username'],
+    },
+  },
+  {
+    name: 'ebay_create_promotion_campaign',
+    description: 'Create a Promoted Listings Standard campaign (cost-per-sale). Listings are only charged when a buyer clicks the ad and purchases within 30 days.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignName: { type: 'string', description: 'Campaign name (max 80 chars, must be unique)' },
+        bidPercentage: { type: 'string', description: 'Ad rate percentage (2.0-100.0, single precision e.g. "12.0")' },
+        startDate: { type: 'string', description: 'Start date in UTC (yyyy-MM-ddThh:mm:ssZ). Defaults to now.' },
+        endDate: { type: 'string', description: 'Optional end date in UTC' },
+      },
+      required: ['campaignName', 'bidPercentage'],
+    },
+  },
+  {
+    name: 'ebay_get_campaigns',
+    description: 'Get Promoted Listings campaigns. Can filter by status (RUNNING, PAUSED, ENDED).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', description: 'Filter by status: RUNNING, PAUSED, or ENDED' },
+        limit: { type: 'number', description: 'Max results (default 10)' },
+      },
+    },
+  },
+  {
+    name: 'ebay_add_listings_to_campaign',
+    description: 'Add listings to an existing Promoted Listings campaign with individual bid rates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignId: { type: 'string', description: 'Campaign ID' },
+        listings: {
+          type: 'array',
+          description: 'Array of {listingId, bidPercentage} objects',
+          items: {
+            type: 'object',
+            properties: {
+              listingId: { type: 'string' },
+              bidPercentage: { type: 'string', description: 'Ad rate (2.0-100.0)' },
+            },
+            required: ['listingId', 'bidPercentage'],
+          },
+        },
+      },
+      required: ['campaignId', 'listings'],
+    },
+  },
+  {
+    name: 'ebay_get_ad_recommendations',
+    description: 'Get eBay suggested bid rates for listings. Returns ITEM-level and TRENDING-level recommendations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listingIds: {
+          type: 'array',
+          description: 'Array of listing IDs to get recommendations for',
+          items: { type: 'string' },
+        },
+      },
+      required: ['listingIds'],
+    },
+  },
+  {
+    name: 'ebay_pause_campaign',
+    description: 'Pause a running Promoted Listings campaign.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignId: { type: 'string', description: 'Campaign ID to pause' },
+      },
+      required: ['campaignId'],
+    },
+  },
+  {
+    name: 'ebay_resume_campaign',
+    description: 'Resume a paused Promoted Listings campaign.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignId: { type: 'string', description: 'Campaign ID to resume' },
+      },
+      required: ['campaignId'],
+    },
+  },
+  {
+    name: 'ebay_end_campaign',
+    description: 'Permanently end a Promoted Listings campaign. This cannot be undone.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignId: { type: 'string', description: 'Campaign ID to end' },
+      },
+      required: ['campaignId'],
     },
   },
 ];
@@ -564,6 +691,49 @@ server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest)
         };
       }
 
+      case 'ebay_get_best_offers': {
+        const { itemId, status } = args as any;
+        const offers = await ebayClient.getBestOffers(itemId, status);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                itemId,
+                totalOffers: offers.length,
+                offers,
+              }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'ebay_respond_to_best_offer': {
+        const { itemId, bestOfferId, action, counterAmount, sellerMessage } = args as any;
+
+        if (action === 'Counter' && !counterAmount) {
+          throw new Error('counterAmount is required when action is Counter');
+        }
+
+        await ebayClient.respondToBestOffer(itemId, bestOfferId, action, counterAmount, sellerMessage);
+
+        const actionMessages: Record<string, string> = {
+          Accept: `Accepted best offer ${bestOfferId}`,
+          Decline: `Declined best offer ${bestOfferId}`,
+          Counter: `Countered best offer ${bestOfferId} with $${counterAmount}`,
+        };
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `${actionMessages[action]}${sellerMessage ? `\nMessage: "${sellerMessage}"` : ''}`,
+            },
+          ],
+        };
+      }
+
       case 'ebay_get_buyer_info': {
         const { username } = args as any;
 
@@ -648,6 +818,71 @@ server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest)
               }, null, 2),
             },
           ],
+        };
+      }
+
+      case 'ebay_create_promotion_campaign': {
+        const { campaignName, bidPercentage, startDate, endDate } = args as any;
+        const result = await ebayClient.createCampaign({
+          marketplaceId: 'EBAY_US',
+          campaignName,
+          startDate: startDate || new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+          endDate,
+          fundingStrategy: {
+            fundingModel: 'COST_PER_SALE',
+            bidPercentage,
+          },
+        });
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        };
+      }
+
+      case 'ebay_get_campaigns': {
+        const { status, limit } = args as any;
+        const result = await ebayClient.getCampaigns(status, limit);
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        };
+      }
+
+      case 'ebay_add_listings_to_campaign': {
+        const { campaignId, listings } = args as any;
+        const result = await ebayClient.bulkCreateAds(campaignId, listings);
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        };
+      }
+
+      case 'ebay_get_ad_recommendations': {
+        const { listingIds } = args as any;
+        const result = await ebayClient.getAdRecommendations(listingIds);
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        };
+      }
+
+      case 'ebay_pause_campaign': {
+        const { campaignId } = args as any;
+        await ebayClient.pauseCampaign(campaignId);
+        return {
+          content: [{ type: 'text', text: `Campaign ${campaignId} paused.` }],
+        };
+      }
+
+      case 'ebay_resume_campaign': {
+        const { campaignId } = args as any;
+        await ebayClient.resumeCampaign(campaignId);
+        return {
+          content: [{ type: 'text', text: `Campaign ${campaignId} resumed.` }],
+        };
+      }
+
+      case 'ebay_end_campaign': {
+        const { campaignId } = args as any;
+        await ebayClient.endCampaign(campaignId);
+        return {
+          content: [{ type: 'text', text: `Campaign ${campaignId} ended permanently.` }],
         };
       }
 

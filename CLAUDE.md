@@ -36,7 +36,7 @@ ebay-listing-automation/
 
 ## Core Components
 
-### 1. MCP Server (12 Tools)
+### 1. MCP Server (21 Tools)
 Located in `src/mcp-server/index.ts`
 
 **Inventory Management**:
@@ -52,6 +52,19 @@ Located in `src/mcp-server/index.ts`
 - `ebay_get_orders` - Fetch order list
 - `ebay_get_order` - Get order details
 - `ebay_create_shipping_fulfillment` - Add tracking
+
+**Best Offer Management** (Trading API):
+- `ebay_get_best_offers` - Get buyer offers on a listing (filter by status)
+- `ebay_respond_to_best_offer` - Accept, decline, or counter a buyer Best Offer
+
+**Promoted Listings (Marketing API)**:
+- `ebay_create_promotion_campaign` - Create a cost-per-sale ad campaign
+- `ebay_get_campaigns` - List campaigns (filter by status)
+- `ebay_add_listings_to_campaign` - Add listings with individual bid rates
+- `ebay_get_ad_recommendations` - Get eBay-suggested bid rates
+- `ebay_pause_campaign` - Pause a running campaign
+- `ebay_resume_campaign` - Resume a paused campaign
+- `ebay_end_campaign` - Permanently end a campaign
 
 **Fraud Detection**:
 - `ebay_get_buyer_info` - Buyer account info
@@ -134,6 +147,26 @@ Utilities:
 4. User provides tracking number
 5. Agent marks as shipped via API
 6. After delivery: leave feedback automatically
+```
+
+### Best Offer Workflow
+```
+1. Buyer sends Best Offer on listing
+2. User: "Check offers on item 12345" or "Respond to the offer"
+3. Agent fetches offers via ebay_get_best_offers
+4. Agent analyzes offer vs. listing price, buyer feedback
+5. Agent recommends: accept, counter (with suggested price), or decline
+6. User confirms action
+7. Agent responds via ebay_respond_to_best_offer
+```
+
+### Promoted Listings Workflow
+```
+1. User: "Promote my listings" or "Create an ad campaign"
+2. Agent creates campaign via ebay_create_promotion_campaign
+3. Agent gets bid recommendations via ebay_get_ad_recommendations
+4. Agent adds listings with recommended rates via ebay_add_listings_to_campaign
+5. User can pause/resume/end campaigns as needed
 ```
 
 ### Fraud Prevention Workflow
