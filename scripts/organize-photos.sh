@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Configuration
-ICLOUD_EBAY="/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay"
+ICLOUD_EBAY="${EBAY_PHOTOS_DIR:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/eBay}"
 INBOX_DIR="$ICLOUD_EBAY/inbox"
 ORGANIZED_DIR="$ICLOUD_EBAY/organized"
 LOG_FILE="$HOME/Library/Logs/ebay-photo-organizer.log"

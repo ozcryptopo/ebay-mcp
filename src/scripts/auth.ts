@@ -6,12 +6,32 @@
 
 import { TokenManager } from '../lib/token-manager';
 import type { EbayConfig } from '../types/ebay';
+import { existsSync } from 'fs';
+import { resolve, dirname } from 'path';
 
-const REDIRECT_URI = 'https://jamess-mac-mini.tail5b1923.ts.net/callback';
-const PORT = 5732;
+const REDIRECT_URI = process.env.EBAY_REDIRECT_URI || 'http://localhost:5732/callback';
+const PORT = parseInt(process.env.EBAY_AUTH_PORT || '5732', 10);
 
 // Load environment config
 const ENV = (Bun.argv[2] || process.env.EBAY_ENV || 'sandbox') as 'sandbox' | 'production';
+
+// Load the correct env file for the target environment
+const PROJECT_ROOT = resolve(dirname(new URL(import.meta.url).pathname), '../..');
+const envFile = ENV === 'production' ? '.env.production.local' : '.env.local';
+const envPath = resolve(PROJECT_ROOT, envFile);
+if (existsSync(envPath)) {
+  const content = await Bun.file(envPath).text();
+  for (const line of content.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim();
+    process.env[key] = val;  // Override with target env
+  }
+  console.log(`Loaded credentials from ${envFile}`);
+}
 
 console.log(`\n🔐 eBay OAuth Authentication (${ENV})\n`);
 
@@ -158,7 +178,7 @@ try {
     `http://localhost:${actualPort}/callback`
   ]);
   await proc.exited;
-  console.log(`✅ Tailscale Funnel configured: https://jamess-macbook-air.tail5b1923.ts.net/callback\n`);
+  console.log(`✅ Tailscale Funnel configured: ${REDIRECT_URI}\n`);
 } catch (error) {
   console.warn(`⚠️  Could not configure Tailscale Funnel automatically.`);
   console.warn(`   Run this on your MacBook Air:`);

@@ -3,11 +3,26 @@
   "version": "1.0.0",
   "type": "module",
   "description": "eBay listing automation via MCP for Claude Code",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jbwashington/ebay-mcp.git"
+  },
+  "license": "MIT",
+  "author": "James Washington",
+  "keywords": [
+    "ebay",
+    "mcp",
+    "claude-code",
+    "listing-automation",
+    "model-context-protocol"
+  ],
   "scripts": {
     "dev": "bun run src/mcp-server/index.ts",
     "build": "bun build src/mcp-server/index.ts --outdir dist --target bun",
     "start": "bun run dist/index.js",
-    "auth": "bun run src/scripts/auth.ts"
+    "auth": "bun run src/scripts/auth.ts",
+    "test": "bun test",
+    "test:connection": "bun run scripts/list-item.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.932.0",

@@ -87,12 +87,12 @@ After organization:
 
 Inbox location (default):
 ```
-/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay/inbox
+~/Library/Mobile Documents/com~apple~CloudDocs/eBay/inbox
 ```
 
 Organized folder:
 ```
-/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay/organized
+~/Library/Mobile Documents/com~apple~CloudDocs/eBay/organized
 ```
 
 ## Related Commands

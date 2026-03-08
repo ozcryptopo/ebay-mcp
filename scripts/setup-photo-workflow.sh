@@ -3,7 +3,7 @@
 
 set -e
 
-ICLOUD_EBAY="/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay"
+ICLOUD_EBAY="${EBAY_PHOTOS_DIR:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/eBay}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"

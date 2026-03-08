@@ -7,8 +7,7 @@ This document provides context for Claude Code when working with this project.
 **Name**: eBay Listing Automation Plugin
 **Type**: Claude Code Plugin
 **Purpose**: Automate eBay listing creation, pricing research, fraud detection, and order fulfillment
-**Owner**: @jbwashington (James Washington)
-**Primary Use Case**: Listing men's clothing and sneakers (Nike focus) on eBay
+**Primary Use Case**: Listing clothing, sneakers, and accessories on eBay
 
 ## Tech Stack
 
@@ -183,9 +182,7 @@ Utilities:
 ## Important Context
 
 ### Seller Profile
-- **eBay Username**: jtothadub
-- **Selling Focus**: Nike sneakers, men's clothing
-- **Feedback**: 102 items sold, 100% positive
+- **Selling Focus**: Sneakers, men's clothing, accessories
 - **Shipping**: Free USPS Ground, fast shipping
 - **Returns**: 30-day return policy
 
@@ -252,8 +249,8 @@ Always include in listings:
 1. **Environment**: Sandbox (testing) or Production (live)
 2. **Method**: OAuth 2.0 Authorization Code Grant
 3. **Redirect URI**: Uses Tailscale Funnel for HTTPS
-   - Sandbox: `https://jamess-macbook-air.tail5b1923.ts.net/callback`
-   - Port: 5732 (local server)
+   - Set via `EBAY_REDIRECT_URI` environment variable
+   - Port: 5732 (local server, configurable via `EBAY_AUTH_PORT`)
 4. **Token Lifespan**:
    - Access token: 2 hours (auto-refresh)
    - Refresh token: 18 months
@@ -513,6 +510,8 @@ Before going live:
 ### Community
 - GitHub: https://github.com/jbwashington/ebay-mcp
 - Issues: https://github.com/jbwashington/ebay-mcp/issues
+
+> **Note**: Contributors should update personal details (username, redirect URIs) via environment variables, not in source code.
 
 ---
 

@@ -130,7 +130,7 @@ To process multiple items at once:
 
 Organized folders are in:
 ```
-/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay/organized/
+~/Library/Mobile Documents/com~apple~CloudDocs/eBay/organized/
 ```
 
 ## Related Commands

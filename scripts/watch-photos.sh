@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-INBOX_DIR="/Users/jbwashington/Library/Mobile Documents/com~apple~CloudDocs/eBay/inbox"
+INBOX_DIR="${EBAY_INBOX_DIR:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/eBay/inbox}"
 ORGANIZE_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/organize-photos.sh"
 LOG_FILE="$HOME/Library/Logs/ebay-photo-watcher.log"
 DEBOUNCE_SECONDS=10

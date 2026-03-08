@@ -1,7 +1,10 @@
-# Environment
+# Environment & Credentials
 .env
 .env.local
 .env.production.local
+.env*.local
+.env*.bak
+*.bak
 .ebay-tokens.json
 
 # Dependencies
@@ -29,8 +32,23 @@ Thumbs.db
 temp/
 tmp/
 
-# Debug/test scripts
+# Runtime data
+data/
+
+# Personal item data (photos, listings)
+items/
+nb550-temp/
+
+# One-off scripts (keep examples/ for reusable samples)
+scripts/*.ts
+!scripts/list-item.ts
+
+# Debug/test scripts at root
 debug-*.ts
 test-*.ts
 manual-*.ts
 exchange-*.ts
+test-connection.ts
+
+# Claude Code local config
+.claude/
