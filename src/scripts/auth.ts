@@ -6,7 +6,8 @@
 
 import { TokenManager } from '../lib/token-manager';
 import type { EbayConfig } from '../types/ebay';
-import { existsSync } from 'fs';
+import { existsSync, chmodSync } from 'fs';
+import { randomBytes } from 'crypto';
 import { resolve, dirname } from 'path';
 
 const REDIRECT_URI = process.env.EBAY_REDIRECT_URI || 'http://localhost:5732/callback';
@@ -52,6 +53,37 @@ if (!config.clientId || !config.clientSecret) {
 
 const tokenManager = new TokenManager(config);
 
+// Random value tied to this login attempt. eBay sends it back, and a callback
+// without the same value is rejected, so nobody else can complete the login.
+const OAUTH_STATE = randomBytes(32).toString('hex');
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!
+  );
+}
+
+// Tailscale Funnel exposes the callback to the internet. Track whether we
+// opened it so it is always closed again when this script ends.
+let funnelOpened = false;
+function closeFunnel(): void {
+  if (!funnelOpened) return;
+  funnelOpened = false;
+  try {
+    Bun.spawnSync(['tailscale', 'funnel', '--https=443', '--set-path=/callback', 'off']);
+    console.log('🔒 Tailscale Funnel for /callback turned off');
+  } catch {
+    console.warn('⚠️  Could not turn off Tailscale Funnel. Run: tailscale funnel --https=443 --set-path=/callback off');
+  }
+}
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    closeFunnel();
+    process.exit(130);
+  });
+}
+process.on('exit', closeFunnel);
+
 // Create temporary web server to receive OAuth callback
 const server = Bun.serve({
   port: PORT,
@@ -60,7 +92,7 @@ const server = Bun.serve({
 
     // Root page - redirect to eBay auth
     if (url.pathname === '/') {
-      const authUrl = tokenManager.getAuthUrl(REDIRECT_URI);
+      const authUrl = tokenManager.getAuthUrl(REDIRECT_URI, OAUTH_STATE);
       console.log(`\n🌐 Opening authorization page in your browser...\n`);
       console.log(`If the browser doesn't open automatically, visit:\n${authUrl}\n`);
 
@@ -81,10 +113,19 @@ const server = Bun.serve({
     if (url.pathname === '/callback') {
       const code = url.searchParams.get('code');
       const error = url.searchParams.get('error');
+      const state = url.searchParams.get('state');
+
+      if (state !== OAUTH_STATE) {
+        console.error('\n❌ Rejected callback: state does not match this login attempt\n');
+        return new Response('<h1>Error</h1><p>Invalid or missing state. Start the login again.</p>', {
+          status: 400,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
 
       if (error) {
         console.error(`\n❌ Authorization failed: ${error}\n`);
-        return new Response(`<h1>Authorization Failed</h1><p>${error}</p><p>You can close this window.</p>`, {
+        return new Response(`<h1>Authorization Failed</h1><p>${escapeHtml(error)}</p><p>You can close this window.</p>`, {
           headers: { 'Content-Type': 'text/html' },
         });
       }
@@ -102,8 +143,8 @@ const server = Bun.serve({
         const tokens = await tokenManager.exchangeAuthCode(code, REDIRECT_URI);
 
         // Save refresh token to .env file
-        const envFile = ENV === 'production' ? '.env.production.local' : '.env.local';
-        const envContent = await Bun.file(envFile).text();
+        const envFile = envPath;
+        const envContent = existsSync(envFile) ? await Bun.file(envFile).text() : '';
 
         // Update or add EBAY_REFRESH_TOKEN
         let newContent: string;
@@ -117,6 +158,7 @@ const server = Bun.serve({
         }
 
         await Bun.write(envFile, newContent);
+        chmodSync(envFile, 0o600); // readable by your user account only
 
         console.log('✅ Authorization successful!\n');
         console.log(`💾 Refresh token saved to ${envFile}`);
@@ -127,6 +169,7 @@ const server = Bun.serve({
         // Shutdown server after success
         setTimeout(() => {
           server.stop();
+          closeFunnel();
           process.exit(0);
         }, 2000);
 
@@ -149,7 +192,7 @@ const server = Bun.serve({
       } catch (error: any) {
         console.error(`\n❌ Error exchanging code: ${error.message}\n`);
         return new Response(
-          `<h1>Authentication Error</h1><p>${error.message}</p>`,
+          `<h1>Authentication Error</h1><p>${escapeHtml(String(error.message))}</p>`,
           {
             headers: { 'Content-Type': 'text/html' },
           }
@@ -177,7 +220,8 @@ try {
     '--set-path=/callback',
     `http://localhost:${actualPort}/callback`
   ]);
-  await proc.exited;
+  if ((await proc.exited) !== 0) throw new Error('tailscale funnel failed');
+  funnelOpened = true;
   console.log(`✅ Tailscale Funnel configured: ${REDIRECT_URI}\n`);
 } catch (error) {
   console.warn(`⚠️  Could not configure Tailscale Funnel automatically.`);
@@ -187,7 +231,7 @@ try {
 
 console.log(`📝 Visit http://localhost:${actualPort} to start authentication`);
 console.log(`\nOr manually visit the eBay auth page at:`);
-console.log(tokenManager.getAuthUrl(REDIRECT_URI));
+console.log(tokenManager.getAuthUrl(REDIRECT_URI, OAUTH_STATE));
 console.log(`\n⏳ Waiting for authorization...\n`);
 
 // Keep process alive

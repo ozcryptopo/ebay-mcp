@@ -1,6 +1,16 @@
 import type { EbayConfig, EbayTokens, OAuthTokenResponse } from '../types/ebay';
+import { chmodSync } from 'fs';
+import { dirname, resolve } from 'path';
 
-const TOKEN_CACHE_FILE = '.ebay-tokens.json';
+// Always keep the token cache in the project folder (it is gitignored there),
+// not in whatever folder the server happens to be started from.
+const PROJECT_ROOT = resolve(dirname(new URL(import.meta.url).pathname), '../..');
+const TOKEN_CACHE_FILE = resolve(PROJECT_ROOT, '.ebay-tokens.json');
+
+async function writePrivate(path: string, content: string): Promise<void> {
+  await Bun.write(path, content);
+  chmodSync(path, 0o600); // readable by your user account only
+}
 const TOKEN_BUFFER_MS = 5 * 60 * 1000; // Refresh 5 minutes before expiry
 
 export class TokenManager {
@@ -154,7 +164,7 @@ export class TokenManager {
    */
   private async saveCachedToken(tokens: EbayTokens): Promise<void> {
     try {
-      await Bun.write(TOKEN_CACHE_FILE, JSON.stringify(tokens, null, 2));
+      await writePrivate(TOKEN_CACHE_FILE, JSON.stringify(tokens, null, 2));
     } catch (error) {
       console.error('Failed to save cached token:', error);
     }
@@ -165,7 +175,7 @@ export class TokenManager {
    */
   async clearCache(): Promise<void> {
     try {
-      await Bun.write(TOKEN_CACHE_FILE, '{}');
+      await writePrivate(TOKEN_CACHE_FILE, '{}');
     } catch (error) {
       console.error('Failed to clear token cache:', error);
     }
